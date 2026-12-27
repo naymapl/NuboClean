@@ -306,6 +306,7 @@ func runTests() -> Int32 {
 
     updateTests(mac, expect)
     installTests(mac, expect)
+    ownTests(mac, expect)
     brewTests(mac, expect)
     bigFileTests(mac, expect)
     ownerTests(mac, expect)

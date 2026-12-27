@@ -17,14 +17,14 @@ public struct Guardian: Sendable {
 
     public init(env: Env) {
         self.env = env
-        let system = "Część systemu macOS"
-        let personal = "Twoje dokumenty i dane osobiste"
-        let secrets = "Hasła i klucze"
-        let chats = "Dane komunikatora. Usuń je w samej aplikacji"
+        let system = L("Część systemu macOS")
+        let personal = L("Twoje dokumenty i dane osobiste")
+        let secrets = L("Hasła i klucze")
+        let chats = L("Dane komunikatora. Usuń je w samej aplikacji")
         var list: [(String, String)] = []
         // Przed „/usr”, bo liczy się pierwszy powód.
-        list.append((env.system("/usr/local"), "Usuwa się je tak, jak zostały zainstalowane, w Terminalu"))
-        list.append((env.system("/opt/homebrew"), "Pakiety usuwa się poleceniem brew uninstall"))
+        list.append((env.system("/usr/local"), L("Usuwa się je tak, jak zostały zainstalowane, w Terminalu")))
+        list.append((env.system("/opt/homebrew"), L("Pakiety usuwa się poleceniem brew uninstall")))
         for p in ["/System", "/bin", "/sbin", "/usr", "/private/etc", "/private/var/db", "/private/var/root", "/Library/Apple",
                   "/Library/Keychains", "/Library/SystemExtensions", "/Library/Frameworks", "/Library/Developer/CommandLineTools",
                   "/Applications/Utilities"] {
@@ -46,8 +46,8 @@ public struct Guardian: Sendable {
             list.append((env.library + "/Application Support/" + p, chats))
         }
         saves = [FS.key(env.library + "/Application Support/pgr4/user")]
-        list.append((env.library + "/Application Support/pgr4/user", "Zapisy gry"))
-        list.append((env.data, "Dziennik NuboClean"))
+        list.append((env.library + "/Application Support/pgr4/user", L("Zapisy gry")))
+        list.append((env.data, L("Dziennik NuboClean")))
         protected = list.map { (FS.key($0.0), $0.1) }
     }
 
@@ -79,19 +79,19 @@ public struct Guardian: Sendable {
         return n.hasPrefix("com.apple.") || n.contains(".com.apple.") || n == "com.apple" || n.hasPrefix("org.cups.") || n.hasPrefix("apple") || n.hasPrefix(".globalpreferences")
     }
 
-    public func warning(_ path: String) -> String? { saves.contains(FS.key(path)) ? "Zapisy gry. Po usunięciu zaczniesz ją od nowa" : nil }
+    public func warning(_ path: String) -> String? { saves.contains(FS.key(path)) ? L("Zapisy gry. Po usunięciu zaczniesz ją od nowa") : nil }
     /// Folder gry, w którym obok jej plików leżą zapisy. Pokazujemy jego zawartość osobno.
     func holdsSaves(_ folder: String) -> Bool { let k = FS.key(folder); return saves.contains { FS.parent($0) == k && FS.exists($0) } }
 
     public func check(_ path: String, _ kind: Kind) -> Verdict {
         // 1. Ścieżka ma być dosłowna: bez „..”, bez dowiązań po drodze.
         guard path.hasPrefix("/"), !path.contains("//"), !path.contains("/../"), !path.contains("/./"),
-              !path.hasSuffix("/"), !path.hasSuffix("/.."), !path.hasSuffix("/."), !path.contains("\0") else { return .blocked("Nieprawidłowa ścieżka") }
-        if env.isTest, !FS.isInside(path, env.root) { return .blocked("Poza folderem testowym") }
+              !path.hasSuffix("/"), !path.hasSuffix("/.."), !path.hasSuffix("/."), !path.contains("\0") else { return .blocked(L("Nieprawidłowa ścieżka")) }
+        if env.isTest, !FS.isInside(path, env.root) { return .blocked(L("Poza folderem testowym")) }
         guard let real = FS.real(FS.parent(path)), FS.key(real) == FS.key(FS.parent(path)) else {
-            return .blocked("Prowadzi przez dowiązanie do innego miejsca")
+            return .blocked(L("Prowadzi przez dowiązanie do innego miejsca"))
         }
-        if let info = FS.info(path), info.isLink { return .blocked("To dowiązanie, a nie plik") }
+        if let info = FS.info(path), info.isLink { return .blocked(L("To dowiązanie, a nie plik")) }
 
         // 2. Miejsca nietykalne: one same, ich zawartość i wszystko, co je zawiera.
         let key = FS.key(path)
@@ -100,14 +100,14 @@ public struct Guardian: Sendable {
             if kind == .appFile, key == p.path, saves.contains(key) { continue }
             if receipt, p.path == FS.key(env.system("/private/var/db")) { continue }
             if key == p.path || key.hasPrefix(p.path + "/") { return .blocked(p.why) }
-            if p.path.hasPrefix(key + "/"), FS.exists(p.path) { return .blocked("Zawiera chronione dane: \(FS.name(p.path))") }
+            if p.path.hasPrefix(key + "/"), FS.exists(p.path) { return .blocked(L("Zawiera chronione dane: \(FS.name(p.path))")) }
         }
         if let why = sensitive(path, kind) { return .blocked(why) }
 
         // 3. Każdy rodzaj ma swoje dozwolone miejsca.
-        guard allowed(path, kind) else { return .blocked("Poza miejscami, w których NuboClean może usuwać") }
-        if FS.isLocked(path) { return .blocked("Zablokowane przez macOS") }
-        if FS.containsMount(path) { return .blocked("W środku jest podłączony dysk") }
+        guard allowed(path, kind) else { return .blocked(L("Poza miejscami, w których NuboClean może usuwać")) }
+        if FS.isLocked(path) { return .blocked(L("Zablokowane przez macOS")) }
+        if FS.containsMount(path) { return .blocked(L("W środku jest podłączony dysk")) }
         return .allowed
     }
 
@@ -117,8 +117,8 @@ public struct Guardian: Sendable {
         if kind == .app || volatile.contains(where: { FS.isInside(path, $0) }) { return nil }
         guard FS.isInside(path, env.library) || FS.isInside(path, env.system("/Library")) || FS.isInside(path, env.system("/Users/Shared")) else { return nil }
         let key = FS.key(path)
-        if Self.chatTokens.contains(where: key.contains) { return "Dane komunikatora. Usuń je w samej aplikacji" }
-        if Self.secretTokens.contains(where: key.contains) { return "Dane menedżera haseł. Usuń je w samej aplikacji" }
+        if Self.chatTokens.contains(where: key.contains) { return L("Dane komunikatora. Usuń je w samej aplikacji") }
+        if Self.secretTokens.contains(where: key.contains) { return L("Dane menedżera haseł. Usuń je w samej aplikacji") }
         return nil
     }
 
@@ -203,7 +203,7 @@ public struct Guardian: Sendable {
     }
 
     /// Foldery Xcode'a w ~/Library/Developer; opis mają te, w których może być coś cennego.
-    static let xcodeFolders: [String: String] = ["Xcode": "Ustawienia, archiwa i profile Xcode'a", "CoreSimulator": "Symulatory razem z danymi w nich", "CoreDevice": "",
+    static let xcodeFolders: [String: String] = ["Xcode": L("Ustawienia, archiwa i profile Xcode'a"), "CoreSimulator": L("Symulatory razem z danymi w nich"), "CoreDevice": "",
                                                  "DVTDownloads": "", "DeveloperDiskImages": "", "XCTestDevices": ""]
 
     static func receipts(_ env: Env) -> String { env.system("/private/var/db/receipts") }
@@ -235,13 +235,13 @@ public struct Guardian: Sendable {
     static func devCaches(_ env: Env) -> [(path: String, title: String, note: String)] {
         let h = env.home
         return [
-            (h + "/.npm/_cacache", "npm", "Pobrane pakiety; npm ściągnie je ponownie"),
-            (h + "/.bun/install/cache", "Bun", "Pobrane pakiety"),
-            (h + "/.gradle/caches", "Gradle", "Pobrane biblioteki; pierwsze budowanie potrwa dłużej"),
-            (h + "/.cargo/registry/cache", "Cargo (Rust)", "Pobrane paczki"),
-            (h + "/.node-gyp", "node-gyp", "Pobrane nagłówki Node.js"),
-            (h + "/Library/Developer/Xcode/iOS DeviceSupport", "Xcode: symbole iOS", "Odtworzą się po podłączeniu telefonu"),
-            (h + "/Library/Developer/CoreSimulator/Caches", "Symulator iOS", "Pamięć podręczna symulatora"),
+            (h + "/.npm/_cacache", "npm", L("Pobrane pakiety; npm ściągnie je ponownie")),
+            (h + "/.bun/install/cache", "Bun", L("Pobrane pakiety")),
+            (h + "/.gradle/caches", "Gradle", L("Pobrane biblioteki; pierwsze budowanie potrwa dłużej")),
+            (h + "/.cargo/registry/cache", "Cargo (Rust)", L("Pobrane paczki")),
+            (h + "/.node-gyp", "node-gyp", L("Pobrane nagłówki Node.js")),
+            (h + "/Library/Developer/Xcode/iOS DeviceSupport", L("Xcode: symbole iOS"), L("Odtworzą się po podłączeniu telefonu")),
+            (h + "/Library/Developer/CoreSimulator/Caches", L("Symulator iOS"), L("Pamięć podręczna symulatora")),
         ]
     }
 

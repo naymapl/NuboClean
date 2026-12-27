@@ -12,12 +12,16 @@ struct NuboCleanApp: App {
         .defaultSize(width: 1200, height: 850)
         .windowStyle(.hiddenTitleBar)
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button(L("Sprawdź aktualizacje…")) { model.checkOwn(byUser: true) }.disabled(model.pending != nil)
+            }
             CommandGroup(after: .toolbar) {
-                Button("Skanuj ponownie") { model.scan(model.section) }.keyboardShortcut("r").disabled(model.isBusy)
-                Button("Szukaj") { model.finds += 1 }.keyboardShortcut("f").disabled(model.section == .overview)
-                Button(model.isCompact ? "Rozwiń pasek boczny" : "Zwiń pasek boczny") { withAnimation(.easeInOut(duration: 0.2)) { model.isCompact.toggle() } }.keyboardShortcut("s", modifiers: [.command, .control])
+                Button(L("Skanuj ponownie")) { model.scan(model.section) }.keyboardShortcut("r").disabled(model.isBusy)
+                Button(L("Szukaj")) { model.finds += 1 }.keyboardShortcut("f").disabled(model.section == .overview)
+                Button(model.isCompact ? L("Rozwiń pasek boczny") : L("Zwiń pasek boczny")) { withAnimation(.easeInOut(duration: 0.2)) { model.isCompact.toggle() } }.keyboardShortcut("s", modifiers: [.command, .control])
             }
         }
+        Settings { SettingsView(model: model) }
     }
 }
 
@@ -41,8 +45,9 @@ struct MainView: View {
         }
         .sheet(item: $model.pending) { ConfirmView(model: model, pending: $0) }
         .buttonStyle(NuboButton())
-        .onAppear { model.scanIfNeeded(model.section); FieldRelease.start() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.refreshAccess() }
+        .onAppear { model.scanIfNeeded(model.section); FieldRelease.start(); model.checkOwnIfDue(); AppIcon.restore() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.refreshAccess(); model.checkOwnIfDue() }
+        .background { Color.clear.sheet(isPresented: $model.showsOwn) { OwnUpdateView(model: model) } }
     }
 }
 
@@ -61,11 +66,11 @@ struct AccessBanner: View {
         HStack(spacing: 12) {
             Image(systemName: "lock.shield").font(.title2).foregroundStyle(.orange)
             VStack(alignment: .leading, spacing: 1) {
-                Text("Lista może być niepełna").font(.callout.weight(.medium))
-                Text("Włącz NuboClean w Pełnym dostępie do dysku, a potem uruchom go ponownie.").font(.callout).foregroundStyle(.secondary)
+                Text(L("Lista może być niepełna")).font(.callout.weight(.medium))
+                Text(L("Włącz NuboClean w Pełnym dostępie do dysku, a potem uruchom go ponownie.")).font(.callout).foregroundStyle(.secondary)
             }
             Spacer()
-            Button("Otwórz Ustawienia") { Access.openSettings() }
+            Button(L("Otwórz Ustawienia")) { Access.openSettings() }
         }
         .padding(.horizontal, 20).padding(.vertical, 10)
         .background(.quaternary.opacity(0.5))

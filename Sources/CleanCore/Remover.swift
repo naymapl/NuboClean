@@ -29,7 +29,7 @@ public struct Remover: Sendable {
         journal = Journal(env: env)
     }
 
-    public static let waits = "Czeka na usunięcie programu"
+    public static let waits = L("Czeka na usunięcie programu")
 
     /// Lista ma pochodzić z podglądu zatwierdzonego przez użytkownika. Gdy zaczyna się od
     /// programu, a jego nie uda się ruszyć, dane programu zostają na miejscu.
@@ -37,7 +37,7 @@ public struct Remover: Sendable {
     public func remove(_ items: [Item], mode: Mode, asking: @Sendable (Bool) -> Void = { _ in }, progress: @Sendable (Int) -> Void = { _ in }) -> [Outcome] {
         var done: [String: Outcome.Status] = [:], rest = items[...]
         func finish() -> [Outcome] {
-            let outcomes = items.map { Outcome(item: $0, status: done[$0.path] ?? .skipped("Pominięto")) }
+            let outcomes = items.map { Outcome(item: $0, status: done[$0.path] ?? .skipped(L("Pominięto"))) }
             journal.add(outcomes)
             return outcomes
         }
@@ -51,7 +51,7 @@ public struct Remover: Sendable {
             if done[app.path] != nil {
                 rest = rest.dropFirst()
                 progress(1)
-                if !succeeded(app) { leave("Program nie został usunięty, więc jego dane zostają"); return finish() }
+                if !succeeded(app) { leave(L("Program nie został usunięty, więc jego dane zostają")); return finish() }
             }
         }
         // 2. Wszystko, co wymaga hasła, za jednym razem.
@@ -62,7 +62,7 @@ public struct Remover: Sendable {
             asking(false)
             progress(done.count)
             if let app, !succeeded(app) {
-                leave(done[app.path] == .needsAdmin ? Self.waits : "Program nie został usunięty, więc jego dane zostają")
+                leave(done[app.path] == .needsAdmin ? Self.waits : L("Program nie został usunięty, więc jego dane zostają"))
                 return finish()
             }
         }
@@ -76,8 +76,8 @@ public struct Remover: Sendable {
 
     /// Od skanowania mogło się coś zmienić: pytamy strażnika jeszcze raz i porównujemy numer pliku.
     private func refusal(_ item: Item) -> Outcome.Status? {
-        guard let now = FS.info(item.path) else { return .skipped("Już go nie ma") }
-        guard now.inode == item.inode, now.device == item.device else { return .skipped("Zmienił się od czasu skanowania. Przeskanuj ponownie") }
+        guard let now = FS.info(item.path) else { return .skipped(L("Już go nie ma")) }
+        guard now.inode == item.inode, now.device == item.device else { return .skipped(L("Zmienił się od czasu skanowania. Przeskanuj ponownie")) }
         guard item.isSelectable else { return .skipped(item.reason) }
         if case .blocked(let why) = guardian.check(item.path, item.kind) { return .skipped(why) }
         return nil
@@ -103,22 +103,22 @@ public struct Remover: Sendable {
             }
             moves.append(Admin.Move(path: dir + "/" + FS.name(i.path), id: "\(i.device):\(i.inode)", target: targets[i.path]))
         }
-        let what = items.count == 1 ? "„\(FS.name(items[0].path))”" : "pliki chronione hasłem (\(items.count)), w tym „\(FS.name(items[0].path))”"
-        let result = admin.perform(moves, prompt: "NuboClean chce " + (mode == .trash ? "przenieść do Kosza " : "trwale usunąć ") + what + ".", mustFirst: items[0].kind == .app)
+        let what = items.count == 1 ? "„\(FS.name(items[0].path))”" : L("pliki chronione hasłem (\(items.count)), w tym „\(FS.name(items[0].path))”")
+        let result = admin.perform(moves, prompt: mode == .trash ? L("NuboClean chce przenieść do Kosza \(what).") : L("NuboClean chce trwale usunąć \(what)."), mustFirst: items[0].kind == .app)
         return Dictionary(items.map { i in
             // Wierzymy temu, co widać na dysku, a nie temu, co powiedział skrypt.
             if !FS.exists(i.path) { return (i.path, targets[i.path].map { .trashed($0) } ?? .deleted) }
             switch result {
             case .cancelled: return (i.path, .needsAdmin)
             case .failed(let why): return (i.path, .failed(why))
-            case .finished: return (i.path, .failed("macOS odmówił dostępu mimo hasła"))
+            case .finished: return (i.path, .failed(L("macOS odmówił dostępu mimo hasła")))
             }
         }, uniquingKeysWith: { $1 })
     }
 
     private func take(_ item: Item, _ mode: Mode) -> Outcome.Status {
         if item.contentsOnly {
-            var last: Outcome.Status = .skipped("Folder jest już pusty")
+            var last: Outcome.Status = .skipped(L("Folder jest już pusty"))
             var problem: Outcome.Status?
             for name in FS.list(item.path) {
                 let child = item.path + "/" + name
@@ -154,7 +154,7 @@ public struct Remover: Sendable {
             let under = e.userInfo[NSUnderlyingErrorKey] as? NSError
             let denied = [NSFileWriteNoPermissionError, NSFileReadNoPermissionError].contains(e.code) || [Int(EPERM), Int(EACCES)].contains(under?.code ?? 0)
             guard denied else { return .failed(e.localizedDescription) }
-            return .failed("macOS odmówił dostępu. Włącz NuboClean w Pełnym dostępie do dysku i spróbuj ponownie")
+            return .failed(L("macOS odmówił dostępu. Włącz NuboClean w Pełnym dostępie do dysku i spróbuj ponownie"))
         }
     }
 
@@ -179,15 +179,15 @@ public struct Remover: Sendable {
             if FS.exists(up) && access(up, W_OK) != 0 || i.isDirectory && i.owner != getuid() && access(t, W_OK) != 0 {
                 // Z uprawnieniami administratora wraca tylko to, co i tak do niego należało, i tylko w zwykłe miejsce.
                 guard i.owner != getuid() || env.isTest, let bin = FS.real(FS.parent(t)), let home = FS.real(up), FS.key(home) == FS.key(up) else {
-                    errors.append("\(FS.name(e.path)): przeciągnij go z Kosza w Finderze"); continue
+                    errors.append(L("\(FS.name(e.path)): przeciągnij go z Kosza w Finderze")); continue
                 }
                 locked.append((e, Admin.Move(path: bin + "/" + FS.name(t), id: "\(i.device):\(i.inode)", target: home + "/" + FS.name(e.path))))
             } else if let why = journal.restore(e) { errors.append("\(FS.name(e.path)): \(why)") }
         }
         guard !locked.isEmpty else { return errors }
-        let result = admin.perform(locked.map(\.move), prompt: "NuboClean chce przywrócić z Kosza „\(FS.name(locked[0].entry.path))”" + (locked.count > 1 ? " i inne pliki (\(locked.count - 1))." : "."), mustFirst: false)
+        let result = admin.perform(locked.map(\.move), prompt: locked.count > 1 ? L("NuboClean chce przywrócić z Kosza „\(FS.name(locked[0].entry.path))” i inne pliki (\(locked.count - 1)).") : L("NuboClean chce przywrócić z Kosza „\(FS.name(locked[0].entry.path))”."), mustFirst: false)
         for (e, _) in locked {
-            if FS.exists(e.path) { journal.markRestored(e) } else if result != .cancelled { errors.append("\(FS.name(e.path)): macOS nie pozwolił go przywrócić") }
+            if FS.exists(e.path) { journal.markRestored(e) } else if result != .cancelled { errors.append(L("\(FS.name(e.path)): macOS nie pozwolił go przywrócić")) }
         }
         return errors
     }
@@ -333,9 +333,9 @@ public struct Journal: Sendable {
 
     /// Zwraca opis błędu albo nil.
     public func restore(_ e: Entry) -> String? {
-        guard let t = e.trash, !t.isEmpty, FS.isInside(t, env.trash) else { return "Tego elementu nie da się już przywrócić" }
-        guard FS.exists(t) else { return "Nie ma go w Koszu" }
-        guard !FS.exists(e.path) else { return "W tym miejscu jest już nowszy plik" }
+        guard let t = e.trash, !t.isEmpty, FS.isInside(t, env.trash) else { return L("Tego elementu nie da się już przywrócić") }
+        guard FS.exists(t) else { return L("Nie ma go w Koszu") }
+        guard !FS.exists(e.path) else { return L("W tym miejscu jest już nowszy plik") }
         do {
             try FileManager.default.createDirectory(atPath: FS.parent(e.path), withIntermediateDirectories: true)
             try FileManager.default.moveItem(atPath: t, toPath: e.path)

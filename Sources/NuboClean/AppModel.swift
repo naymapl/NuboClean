@@ -6,14 +6,14 @@ enum Screen: Hashable {
     case overview, junk, caches, explore, apps, updates, leftovers, history
     var title: String {
         switch self {
-        case .overview: "Przegląd"
-        case .junk: "Zbędne pliki"
-        case .caches: "Pamięć podręczna"
-        case .explore: "Duże foldery i pliki"
-        case .apps: "Odinstaluj"
-        case .updates: "Aktualizacje"
-        case .leftovers: "Resztki po programach"
-        case .history: "Historia"
+        case .overview: L("Przegląd")
+        case .junk: L("Zbędne pliki")
+        case .caches: L("Pamięć podręczna")
+        case .explore: L("Duże foldery i pliki")
+        case .apps: L("Odinstaluj")
+        case .updates: L("Aktualizacje")
+        case .leftovers: L("Resztki po programach")
+        case .history: L("Historia")
         }
     }
 }
@@ -112,7 +112,7 @@ final class AppModel: ObservableObject {
     /// Zwinięty pasek boczny pokazuje same ikony. Program pamięta to po zamknięciu.
     @Published var isCompact = UserDefaults.standard.bool(forKey: "waski-pasek") { didSet { UserDefaults.standard.set(isCompact, forKey: "waski-pasek") } }
     @Published private(set) var fullAccess = Access.isFull
-    @Published var pending: Pending?
+    @Published var pending: Pending? { didSet { if pending == nil, oldValue != nil { restartIfReady() } } }
     @Published var toClose: CloseQuestion?
 
     @Published private(set) var apps: [AppInfo] = [] { didSet { compareVersions() } }
@@ -140,7 +140,7 @@ final class AppModel: ObservableObject {
     @Published var update: String? { didSet { loadNotes() } }
     /// Adresy na GitHubie wpisane ręcznie, według ścieżki programu.
     @Published private(set) var addresses: [String: String] = [:]
-    @Published private(set) var installs: [String: Install] = [:]
+    @Published var installs: [String: Install] = [:]
     @Published var toQuit: QuitQuestion?
     // Homebrew: nic, gdy go nie ma na Macu.
     @Published private(set) var brew: Homebrew.Saved?
@@ -149,10 +149,21 @@ final class AppModel: ObservableObject {
     /// Zaktualizowane przed chwilą. Zostają na liście do odświeżenia, żeby było widać, że się udało.
     @Published private(set) var upgraded: [BrewPackage] = []
     let hasBrew: Bool
+    // Nowa wersja samego NuboClean (OwnUpdate.swift).
+    let ownPath = Bundle.main.bundlePath
+    @Published var own: AppUpdate?
+    @Published var showsOwn = false
+    @Published var ownFailed = false
+    @Published private(set) var needsRestart = false
+    @Published var isCheckingOwn = false
+    var ownTried = Date.distantPast
     private var queue: [Job] = []
     private var installing: Task<Void, Never>?
     private var current: (path: String, work: Task<Void, Never>)?
-    var newVersions: Int { updates.filter { $0.state == .available }.count + packages.filter { !$0.isPinned }.count }
+    var newVersions: Int {
+        let isListed = updates.contains { $0.path == ownPath && $0.state == .available }
+        return updates.filter { $0.state == .available }.count + packages.filter { !$0.isPinned }.count + (own == nil || isListed || needsRestart ? 0 : 1)
+    }
 
     init() {
         if let root = ProcessInfo.processInfo.environment["NUBOCLEAN_TEST_ROOT"] {
@@ -280,12 +291,14 @@ final class AppModel: ObservableObject {
     /// Jeśli któryś program jest otwarty, najpierw pytamy, czy można go zamknąć.
     func requestInstall(_ list: [AppUpdate], _ packages: [BrewPackage] = []) {
         guard !list.isEmpty || !packages.isEmpty else { return }
-        let open = list.filter { !copies(of: $0.path).isEmpty }
+        let open = list.filter { $0.path != ownPath && !copies(of: $0.path).isEmpty }
         if open.isEmpty { install(list, packages) } else { toQuit = QuitQuestion(updates: list, packages: packages, names: open.map(\.name)) }
     }
 
     func install(_ list: [AppUpdate], _ packages: [BrewPackage] = []) {
-        let new = (list.map { Job.app($0, cask(for: $0)) } + packages.map(Job.package)).filter { !(installs[$0.key]?.isActive ?? false) }
+        // NuboClean na końcu, bo potem uruchamia się ponownie.
+        let last = list.filter { $0.path == ownPath }, rest = list.filter { $0.path != ownPath }
+        let new = (rest.map { Job.app($0, cask(for: $0)) } + packages.map(Job.package) + last.map { Job.app($0, nil) }).filter { !(installs[$0.key]?.isActive ?? false) }
         new.forEach { installs[$0.key] = .waiting }
         queue += new
         guard installing == nil else { return }
@@ -300,6 +313,7 @@ final class AppModel: ObservableObject {
             }
             installing = nil
             compareVersions()
+            restartIfReady()
         }
     }
 
@@ -313,12 +327,12 @@ final class AppModel: ObservableObject {
             installs[p.id] = .done
             upgraded.append(p)
         } catch is CancellationError { installs[p.id] = nil }
-        catch { installs[p.id] = .failed((error as? Installer.Failure)?.text ?? "Coś poszło nie tak.", suspicious: false) }
+        catch { installs[p.id] = .failed((error as? Installer.Failure)?.text ?? L("Coś poszło nie tak."), suspicious: false) }
         compareVersions()
     }
 
     private func brewUpgrade(_ p: BrewPackage, key: String, quit: @escaping @Sendable () async -> Bool) async throws {
-        guard let b = Homebrew(env: env) else { throw Installer.Failure("Nie ma już Homebrew na tym Macu.") }
+        guard let b = Homebrew(env: env) else { throw Installer.Failure(L("Nie ma już Homebrew na tym Macu.")) }
         try await b.upgrade(p, quit: quit, progress: { [weak self] step in
             Task { @MainActor in
                 guard let self, self.installs[key]?.isActive == true else { return }
@@ -333,7 +347,8 @@ final class AppModel: ObservableObject {
         do {
             let quit: @Sendable () async -> Bool = { [weak self] in
                 guard let self else { return false }
-                return await self.quit(path, wasOpen)
+                // Samego siebie nie zamykamy: działająca kopia przetrwa podmianę i dopiero potem się uruchomi ponownie.
+                return path == self.ownPath ? true : await self.quit(path, wasOpen)
             }
             if let package { try await brewUpgrade(package, key: path, quit: quit) }
             let result: Installer.Outcome = package != nil ? .updated : try await installer.install(u, quit: quit, progress: { [weak self] step in
@@ -345,6 +360,7 @@ final class AppModel: ObservableObject {
             switch result {
             case .updated:
                 installs[path] = .done
+                if path == ownPath { needsRestart = true }
                 compareVersions()
                 forgetIcon(path)
                 LSRegisterURL(URL(fileURLWithPath: path) as CFURL, true)
@@ -355,7 +371,7 @@ final class AppModel: ObservableObject {
         } catch is CancellationError { installs[path] = nil }
         catch {
             let f = error as? Installer.Failure
-            installs[path] = .failed(f?.text ?? "Coś poszło nie tak. Nic nie zostało zmienione.", suspicious: f?.isSuspicious ?? false)
+            installs[path] = .failed(f?.text ?? L("Coś poszło nie tak. Nic nie zostało zmienione."), suspicious: f?.isSuspicious ?? false)
         }
         // Zamknęliśmy go, więc otwieramy z powrotem, także gdy podmiana się nie udała.
         if wasOpen.value {
@@ -390,7 +406,7 @@ final class AppModel: ObservableObject {
         isCheckingBrew = true
         Task {
             let r = await Task.detached(priority: .userInitiated) { () -> String? in
-                do { _ = try await b.check(); return nil } catch { return (error as? Installer.Failure)?.text ?? "Homebrew nie odpowiedział." }
+                do { _ = try await b.check(); return nil } catch { return (error as? Installer.Failure)?.text ?? L("Homebrew nie odpowiedział.") }
             }.value
             brewError = r
             if r == nil { upgraded = [] }
@@ -412,7 +428,7 @@ final class AppModel: ObservableObject {
                 u.save(found)
                 return (fresh, true)
             }.value
-            updatesError = result.1 ? nil : "Brak połączenia z internetem"
+            updatesError = result.1 ? nil : L("Brak połączenia z internetem")
             if result.1 { notes = [:]; installs = installs.filter { $0.value.isActive } }
             inventory = result.0
             apps = result.0.apps
@@ -420,6 +436,8 @@ final class AppModel: ObservableObject {
             loadNotes()
         }
     }
+
+    func showSavedVersions() { compareVersions() }
 
     /// Zestawia zapisany wynik z wersjami, które są na dysku teraz.
     private func compareVersions() {
@@ -450,7 +468,7 @@ final class AppModel: ObservableObject {
         Task {
             let ok = await Task.detached(priority: .userInitiated) { await updates.setAddress(u.path, repo) }.value
             if ok { notes[u.path] = nil; installs[u.path] = nil; compareVersions() }
-            done(ok ? nil : "Nie znalazłem pod tym adresem żadnych wydań albo GitHub nie odpowiada.")
+            done(ok ? nil : L("Nie znalazłem pod tym adresem żadnych wydań albo GitHub nie odpowiada."))
         }
     }
 

@@ -5,7 +5,7 @@ import CleanCore
 
 /// Dane o dysku i Macu. Tylko odczyt z systemu, nic nie jest zapisywane ani wysyłane.
 struct MacInfo {
-    var disk = "Dysk", total: Int64 = 0, free: Int64 = 0
+    var disk = L("Dysk"), total: Int64 = 0, free: Int64 = 0
     var model = "Mac", facts: [(icon: String, name: String, value: String)] = []
     var used: Int64 { max(total - free, 0) }
 
@@ -23,20 +23,20 @@ struct MacInfo {
         if product != 0 { IOObjectRelease(product) }
 
         let info = ProcessInfo.processInfo, os = info.operatingSystemVersion
-        if let chip = text("machdep.cpu.brand_string") { m.facts.append(("cpu", "Procesor", "\(chip), \(plural(info.processorCount, "rdzeń", "rdzenie", "rdzeni"))")) }
-        m.facts.append(("memorychip", "Pamięć", "\(info.physicalMemory / 1_073_741_824) GB"))
-        m.facts.append(("apple.logo", "System", "macOS \(os.majorVersion).\(os.minorVersion)" + (os.patchVersion > 0 ? ".\(os.patchVersion)" : "")))
+        if let chip = text("machdep.cpu.brand_string") { m.facts.append(("cpu", L("Procesor"), "\(chip), \(plural(info.processorCount, "rdzeń", "rdzenie", "rdzeni"))")) }
+        m.facts.append(("memorychip", L("Pamięć"), "\(info.physicalMemory / 1_073_741_824) GB"))
+        m.facts.append(("apple.logo", L("System"), "macOS \(os.majorVersion).\(os.minorVersion)" + (os.patchVersion > 0 ? ".\(os.patchVersion)" : "")))
         var boot = timeval(), size = MemoryLayout<timeval>.size
         if sysctlbyname("kern.boottime", &boot, &size, nil, 0) == 0 {
             let f = DateComponentsFormatter()
             f.unitsStyle = .full; f.maximumUnitCount = 2; f.allowedUnits = [.month, .day, .hour, .minute]
-            var pl = Calendar.current; pl.locale = Locale(identifier: "pl_PL"); f.calendar = pl
-            if let s = f.string(from: Date(timeIntervalSince1970: Double(boot.tv_sec)), to: Date()) { m.facts.append(("power", "Działa bez restartu", s)) }
+            var c = Calendar.current; c.locale = Locale(identifier: isEnglish ? "en_US" : "pl_PL"); f.calendar = c
+            if let s = f.string(from: Date(timeIntervalSince1970: Double(boot.tv_sec)), to: Date()) { m.facts.append(("power", L("Działa bez restartu"), s)) }
         }
         let battery = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
         if battery != 0 {
             if let now = property(battery, "CurrentCapacity") as? Int, let cycles = property(battery, "CycleCount") as? Int {
-                m.facts.append(("battery.100percent", "Bateria", "\(now)%, \(plural(cycles, "cykl", "cykle", "cykli"))"))
+                m.facts.append(("battery.100percent", L("Bateria"), "\(now)%, \(plural(cycles, "cykl", "cykle", "cykli"))"))
             }
             IOObjectRelease(battery)
         }
@@ -86,7 +86,7 @@ struct OverviewView: View {
                 }
                 VStack(spacing: 0) {
                     Text(used.formatted(.percent.precision(.fractionLength(0)))).font(.system(size: 32, weight: .bold, design: .rounded)).monospacedDigit()
-                    Text("zajęte").font(.note).foregroundStyle(.secondary)
+                    Text(L("zajęte")).font(.note).foregroundStyle(.secondary)
                 }
             }
             .frame(width: 140, height: 140).padding(9)
@@ -94,12 +94,12 @@ struct OverviewView: View {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(bytes(m.free)) wolnego").font(.system(size: 30, weight: .bold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
-                    Text("z \(bytes(m.total)) na dysku \(m.disk)").foregroundStyle(.secondary)
+                    Text(L("z \(bytes(m.total)) na dysku \(m.disk)")).foregroundStyle(.secondary)
                 }
                 VStack(alignment: .leading, spacing: 7) {
-                    legend(AnyShapeStyle(LinearGradient(colors: [blue, violet], startPoint: .leading, endPoint: .trailing)), "Zajęte", bytes(m.used))
-                    legend(AnyShapeStyle(mint), "Można od razu posprzątać", model.isMeasuring && model.ready == 0 ? "sprawdzam…" : bytes(model.ready))
-                    legend(AnyShapeStyle(.quaternary), "Wolne", bytes(m.free))
+                    legend(AnyShapeStyle(LinearGradient(colors: [blue, violet], startPoint: .leading, endPoint: .trailing)), L("Zajęte"), bytes(m.used))
+                    legend(AnyShapeStyle(mint), L("Można od razu posprzątać"), model.isMeasuring && model.ready == 0 ? "sprawdzam…" : bytes(model.ready))
+                    legend(AnyShapeStyle(.quaternary), L("Wolne"), bytes(m.free))
                 }
             }
             Spacer(minLength: 0)
@@ -120,10 +120,10 @@ struct OverviewView: View {
 
     private var cleanable: some View {
         VStack(alignment: .leading, spacing: 6) {
-            head("Do posprzątania", "sparkles")
-            row(.junk, "Zbędne pliki")
-            row(.caches, "Pamięć podręczna")
-            row(.leftovers, "Resztki do przejrzenia")
+            head(L("Do posprzątania"), "sparkles")
+            row(.junk, L("Zbędne pliki"))
+            row(.caches, L("Pamięć podręczna"))
+            row(.leftovers, L("Resztki do przejrzenia"))
             Spacer(minLength: 0)
         }
         .card()
@@ -147,16 +147,16 @@ struct OverviewView: View {
     private var saved: some View {
         let s = model.savings
         return VStack(alignment: .leading, spacing: 6) {
-            head("Odzyskane z NuboClean", "arrow.up.trash")
+            head(L("Odzyskane z NuboClean"), "arrow.up.trash")
             Text(s.freed == 0 ? "0 kB" : bytes(s.freed)).font(.system(size: 30, weight: .bold, design: .rounded)).monospacedDigit()
                 .foregroundStyle(LinearGradient(colors: [blue, violet], startPoint: .leading, endPoint: .trailing))
-            Text(s.count == 0 ? "Tu zobaczysz, ile miejsca udało się zwolnić." : "Usunięto już \(elements(s.count)).").foregroundStyle(.secondary)
-            if let c = s.copies, c > 100_000_000 { Text("Do tego \(bytes(c)) kopii, które nie zajmowały osobnego miejsca.").font(.note).foregroundStyle(.secondary) }
-            if s.inTrash > 0 { Label("W Koszu czeka jeszcze \(bytes(s.inTrash))", systemImage: "trash").foregroundStyle(.secondary) }
+            Text(s.count == 0 ? L("Tu zobaczysz, ile miejsca udało się zwolnić.") : L("Usunięto już \(elements(s.count)).")).foregroundStyle(.secondary)
+            if let c = s.copies, c > 100_000_000 { Text(L("Do tego \(bytes(c)) kopii, które nie zajmowały osobnego miejsca.")).font(.note).foregroundStyle(.secondary) }
+            if s.inTrash > 0 { Label(L("W Koszu czeka jeszcze \(bytes(s.inTrash))"), systemImage: "trash").foregroundStyle(.secondary) }
             Spacer(minLength: 4)
             HStack {
-                Button("Historia") { model.sidebar = .history }
-                if s.inTrash > 0 { Button("Otwórz Kosz") { model.openTrash() } }
+                Button(L("Historia")) { model.sidebar = .history }
+                if s.inTrash > 0 { Button(L("Otwórz Kosz")) { model.openTrash() } }
             }
         }
         .font(.row).card()

@@ -67,14 +67,14 @@ enum Programs {
     ]
 
     private static let list: [String: Known] = [
-        common: Known(name: "Wspólne składniki programów", note: "Używa ich wiele programów naraz, lepiej je zostawić"),
+        common: Known(name: L("Wspólne składniki programów"), note: L("Używa ich wiele programów naraz, lepiej je zostawić")),
         "selacoea": Known(name: "Selaco", isGame: true), "vcsrecomp": Known(name: "GTA: Vice City Stories (VCSRecomp)", isGame: true),
         "diasurgical": Known(name: "DevilutionX (Diablo)", isGame: true), "openjo": Known(name: "OpenJO (Jedi Outcast)", isGame: true),
-        "feralinteractive": Known(name: "Feral Interactive (gry)", isGame: true), "sourceengine": Known(name: "Source Engine (gry Valve)", isGame: true),
-        "zdoom": Known(name: "ZDoom (Doom)", isGame: true), "roblox": Known(name: "Roblox", note: "Gra: dzienniki i ustawienia", isGame: true),
+        "feralinteractive": Known(name: L("Feral Interactive (gry)"), isGame: true), "sourceengine": Known(name: L("Source Engine (gry Valve)"), isGame: true),
+        "zdoom": Known(name: "ZDoom (Doom)", isGame: true), "roblox": Known(name: "Roblox", note: L("Gra: dzienniki i ustawienia"), isGame: true),
         "dhewm3": Known(name: "dhewm3 (Doom 3)", isGame: true), "runicgames": Known(name: "Runic Games (Torchlight)", isGame: true),
         "zen": Known(name: "Zen"), "net.imput.helium": Known(name: "Helium"), "protonmail": Known(name: "Proton Mail"), "windows95": Known(name: "Windows 95"),
-        "google": Known(name: "Google"), "microsoft": Known(name: "Microsoft"), "com.teamviewer": Known(name: "TeamViewer", note: "Narzędzia pomocnicze"),
+        "google": Known(name: "Google"), "microsoft": Known(name: "Microsoft"), "com.teamviewer": Known(name: "TeamViewer", note: L("Narzędzia pomocnicze")),
         "com.seriflabs.affinityphoto": Known(name: "Affinity Photo"), "com.openai.chat": Known(name: "ChatGPT"), "edrlabthoriumreader": Known(name: "Thorium Reader"),
         "org.chromium.chromium": Known(name: "Chromium"), "com.codeweavers.crossover": Known(name: "CrossOver"),
         "com.rebellioninteractive.sniperelite4": Known(name: "Sniper Elite 4", isGame: true), "com.carx-tech.carxdr2": Known(name: "CarX Drift Racing 2", isGame: true),
@@ -90,14 +90,14 @@ enum Programs {
 public enum Place {
     public static func name(_ path: String) -> String {
         for (part, name) in places where path.contains(part) { return name }
-        return path.contains("/var/folders/") ? (path.contains("/T/") ? "Pliki tymczasowe" : "Pamięć podręczna") : "Inne pliki"
+        return path.contains("/var/folders/") ? (path.contains("/T/") ? L("Pliki tymczasowe") : L("Pamięć podręczna")) : L("Inne pliki")
     }
     private static let places: [(String, String)] = [
-        ("/Library/Application Support/", "Dane programu"), ("/Library/Preferences/", "Ustawienia"), ("/Library/Caches/", "Pamięć podręczna"),
-        ("/Library/Logs/", "Dzienniki"), ("/Library/Saved Application State/", "Układ okien"), ("/Library/Containers/", "Dane programu (kontener)"),
-        ("/Library/Group Containers/", "Dane wspólne programów"), ("/Library/Application Scripts/", "Folder na skrypty"),
-        ("/Library/HTTPStorages/", "Dane sieciowe i ciasteczka"), ("/Library/Cookies/", "Ciasteczka"), ("/Library/WebKit/", "Dane stron"),
-        ("/Library/LaunchAgents/", "Uruchamianie w tle"), ("/Library/LaunchDaemons/", "Uruchamianie w tle"),
-        ("/Library/PrivilegedHelperTools/", "Narzędzie pomocnicze"), ("/Users/Shared/", "Folder Udostępnione"),
+        ("/Library/Application Support/", L("Dane programu")), ("/Library/Preferences/", L("Ustawienia")), ("/Library/Caches/", L("Pamięć podręczna")),
+        ("/Library/Logs/", L("Dzienniki")), ("/Library/Saved Application State/", L("Układ okien")), ("/Library/Containers/", L("Dane programu (kontener)")),
+        ("/Library/Group Containers/", L("Dane wspólne programów")), ("/Library/Application Scripts/", L("Folder na skrypty")),
+        ("/Library/HTTPStorages/", L("Dane sieciowe i ciasteczka")), ("/Library/Cookies/", L("Ciasteczka")), ("/Library/WebKit/", L("Dane stron")),
+        ("/Library/LaunchAgents/", L("Uruchamianie w tle")), ("/Library/LaunchDaemons/", L("Uruchamianie w tle")),
+        ("/Library/PrivilegedHelperTools/", L("Narzędzie pomocnicze")), ("/Users/Shared/", L("Folder Udostępnione")),
     ]
 }

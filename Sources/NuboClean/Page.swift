@@ -30,14 +30,14 @@ extension Screen {
     /// Jedno zdanie o tym, co tu jest.
     var about: String {
         switch self {
-        case .overview: "Stan dysku i tego Maca."
-        case .junk: "Instalatory, pliki tymczasowe i inne rzeczy, które już swoje zrobiły."
-        case .caches: "Programy odtworzą te pliki same, gdy będą ich potrzebować."
-        case .explore: "Co zajmuje najwięcej miejsca. Nic nie zaznacza się samo."
-        case .apps: "Usuwa program razem z jego plikami."
-        case .updates: "Nowe wersje programów i pakietów Homebrew."
-        case .leftovers: "Pliki po usuniętych programach. Mogą tu być zapisy gier, więc nic nie zaznacza się samo."
-        case .history: "Co i kiedy usunięto. Rzeczy z Kosza można przywrócić."
+        case .overview: L("Stan dysku i tego Maca.")
+        case .junk: L("Instalatory, pliki tymczasowe i inne rzeczy, które już swoje zrobiły.")
+        case .caches: L("Programy odtworzą te pliki same, gdy będą ich potrzebować.")
+        case .explore: L("Co zajmuje najwięcej miejsca. Nic nie zaznacza się samo.")
+        case .apps: L("Usuwa program razem z jego plikami.")
+        case .updates: L("Nowe wersje programów i pakietów Homebrew.")
+        case .leftovers: L("Pliki po usuniętych programach. Mogą tu być zapisy gier, więc nic nie zaznacza się samo.")
+        case .history: L("Co i kiedy usunięto. Rzeczy z Kosza można przywrócić.")
         }
     }
 }
@@ -82,10 +82,10 @@ struct Page<Tools: View, Content: View>: View {
                     ZStack { if isBusy { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.clockwise").font(.system(size: 13, weight: .medium)) } }
                         .frame(width: Tool.height, height: Tool.height).tool()
                 }
-                .buttonStyle(.plain).hoverable().disabled(model.isBusy).help("Skanuj ponownie (⌘R)").accessibilityLabel("Skanuj ponownie")
+                .buttonStyle(.plain).hoverable().disabled(model.isBusy).help(L("Skanuj ponownie (⌘R)")).accessibilityLabel(L("Skanuj ponownie"))
             }
             .frame(height: 44).padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 14)
-            if model.env.isTest { Banner(icon: "testtube.2", text: "Tryb próbny: sztuczne pliki w \(model.env.root)").padding(.bottom, 14) }
+            if model.env.isTest { Banner(icon: "testtube.2", text: L("Tryb próbny: sztuczne pliki w \(model.env.root)")).padding(.bottom, 14) }
             else if !model.fullAccess, screen != .history, screen != .updates { AccessBanner().padding(.bottom, 14) }
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -117,11 +117,11 @@ struct SearchField: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary).allowsHitTesting(false)
-            TextField("Szukaj", text: $model.search).textFieldStyle(.plain).font(.system(size: 13)).focused($isFocused)
+            TextField(L("Szukaj"), text: $model.search).textFieldStyle(.plain).font(.system(size: 13)).focused($isFocused)
                 .onExitCommand { model.search = ""; isFocused = false }
             if !model.search.isEmpty {
                 Button { model.search = "" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 12)).foregroundStyle(.secondary) }
-                    .buttonStyle(.plain).hand().accessibilityLabel("Wyczyść szukanie")
+                    .buttonStyle(.plain).hand().accessibilityLabel(L("Wyczyść szukanie"))
             }
         }
         .padding(.horizontal, 10).frame(minWidth: 110, idealWidth: 180, maxWidth: 180).frame(height: Tool.height)
@@ -161,7 +161,7 @@ struct SidebarButton: View {
         Button { withAnimation(.easeInOut(duration: 0.2)) { model.isCompact.toggle() } } label: {
             Image(systemName: "sidebar.left").font(.system(size: 15)).foregroundStyle(.secondary).frame(width: 30, height: 26).contentShape(.rect)
         }
-        .buttonStyle(.plain).hoverable(radius: 8).help(model.isCompact ? "Rozwiń pasek boczny (⌃⌘S)" : "Zwiń pasek boczny do ikon (⌃⌘S)").accessibilityLabel(model.isCompact ? "Rozwiń pasek boczny" : "Zwiń pasek boczny")
+        .buttonStyle(.plain).hoverable(radius: 8).help(model.isCompact ? L("Rozwiń pasek boczny (⌃⌘S)") : L("Zwiń pasek boczny do ikon (⌃⌘S)")).accessibilityLabel(model.isCompact ? L("Rozwiń pasek boczny") : L("Zwiń pasek boczny"))
     }
 }
 
@@ -209,7 +209,7 @@ struct GroupHeader<Check: View, Extra: View, Trailing: View>: View {
                 Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
                     .rotationEffect(.degrees(open ? 90 : 0)).frame(width: 14, height: 28).contentShape(.rect)
             }
-            .buttonStyle(.plain).hand().accessibilityLabel(open ? "Zwiń: \(title)" : "Rozwiń: \(title)")
+            .buttonStyle(.plain).hand().accessibilityLabel(open ? L("Zwiń: \(title)") : L("Rozwiń: \(title)"))
             ZStack { check }.frame(width: 16)
             HStack(spacing: 10) {
                 Image(systemName: symbol).font(.system(size: 18, weight: .light)).foregroundStyle(.secondary).frame(width: 28, height: 28).accessibilityHidden(true)

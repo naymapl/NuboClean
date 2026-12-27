@@ -30,7 +30,7 @@ extension DiskScanner {
             let place = "~" + FS.parent(path).dropFirst(env.home.count)
             if let first = inside.first, !first.hasPrefix(".") {
                 if item.confidence != .locked { item.reason = place; own.append(item) }
-                else { item.reason = place + (FS.isDirectory(path) ? " · paczka z wieloma plikami" : ""); documents.append(item) }
+                else { item.reason = place + (FS.isDirectory(path) ? L(" · paczka z wieloma plikami") : ""); documents.append(item) }
             } else {
                 item.confidence = .locked
                 item.reason = owner(of: path, inventory)
@@ -38,19 +38,19 @@ extension DiskScanner {
             }
         }
         return [
-            Batch(id: "files-own", title: "Twoje pliki", note: "Pobrane i inne foldery w katalogu domowym.", items: factory.measured(own)),
-            Batch(id: "files-documents", title: "Dokumenty, zdjęcia i filmy", note: "Tylko do obejrzenia. Jeśli coś jest zbędne, usuń to w Finderze.", items: factory.measured(documents)),
-            Batch(id: "files-data", title: "Pliki programów", note: "Tylko do obejrzenia. Dane całego programu usuniesz w Folderach.", items: factory.measured(data)),
+            Batch(id: "files-own", title: L("Twoje pliki"), note: L("Pobrane i inne foldery w katalogu domowym."), items: factory.measured(own)),
+            Batch(id: "files-documents", title: L("Dokumenty, zdjęcia i filmy"), note: L("Tylko do obejrzenia. Jeśli coś jest zbędne, usuń to w Finderze."), items: factory.measured(documents)),
+            Batch(id: "files-data", title: L("Pliki programów"), note: L("Tylko do obejrzenia. Dane całego programu usuniesz w Folderach."), items: factory.measured(data)),
         ].filter { !$0.items.isEmpty }
     }
 
     /// Mówi, w czyich danych leży plik.
     private func owner(of path: String, _ inventory: Inventory) -> String {
-        if FS.isInside(path, env.library + "/Mobile Documents") { return "iCloud Drive. „Usuń pobrane” w Finderze zwolni miejsce, a plik zostanie w iCloud" }
-        if FS.isInside(path, env.library + "/Metadata/CoreSpotlight") { return "Część macOS: spis wyszukiwarki Spotlight" }
+        if FS.isInside(path, env.library + "/Mobile Documents") { return L("iCloud Drive. „Usuń pobrane” w Finderze zwolni miejsce, a plik zostanie w iCloud") }
+        if FS.isInside(path, env.library + "/Metadata/CoreSpotlight") { return L("Część macOS: spis wyszukiwarki Spotlight") }
         for root in Guardian.vendorRoots(env) + [env.library + "/Containers", env.library + "/Group Containers"] where FS.isInside(path, root) {
             guard let name = path.dropFirst(root.count + 1).split(separator: "/").first.map(String.init) else { continue }
-            if let app = inventory.app(named: name) { return "Należy do: " + (FS.name(app) as NSString).deletingPathExtension }
+            if let app = inventory.app(named: name) { return L("Należy do: ") + (FS.name(app) as NSString).deletingPathExtension }
             return "W danych: " + name
         }
         if FS.isInside(path, env.home) { return "~" + FS.parent(path).dropFirst(env.home.count) }

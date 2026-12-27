@@ -163,8 +163,8 @@ public struct Updates: Sendable {
             let l = Local(a.path), shown = l.short.isEmpty ? l.build : l.short
             func result(_ s: AppUpdate.State, _ r: Release? = nil) -> AppUpdate { AppUpdate(path: a.path, name: a.name, version: shown, state: s, release: r, proof: s == .available ? Installer.proof(a.path, r) : .none) }
             guard let r = saved.releases[a.path] else {
-                if a.isApple, !l.isStore { return result(.unknown("Aktualizuje go macOS")) }
-                return result(.unknown(saved.failed.contains(a.path) ? "Serwer z wersjami nie odpowiedział" : l.isStore ? "App Store nie podaje jego wersji" : "Nie podaje, gdzie szukać nowych wersji"))
+                if a.isApple, !l.isStore { return result(.unknown(L("Aktualizuje go macOS"))) }
+                return result(.unknown(saved.failed.contains(a.path) ? L("Serwer z wersjami nie odpowiedział") : l.isStore ? L("App Store nie podaje jego wersji") : L("Nie podaje, gdzie szukać nowych wersji")))
             }
             return result(Self.isNewer(r, than: l) ? .available : .current, r)
         }
@@ -448,7 +448,7 @@ final class Appcast: NSObject, XMLParserDelegate {
         case "sparkle:channel": now?.channel = t
         case "sparkle:releaseNotesLink":
             // Bywa kilka języków: polski, potem angielski, potem pierwszy.
-            func rank(_ l: String) -> Int { l.hasPrefix("pl") ? 3 : l.hasPrefix("en") ? 2 : 1 }
+            func rank(_ l: String) -> Int { l.hasPrefix(isEnglish ? "en" : "pl") ? 3 : l.hasPrefix("en") ? 2 : 1 }
             if now?.r.notesURL == nil || rank(lang) > rank(now!.notesLang), let u = Updates.secure(t) { now?.r.notesURL = u; now?.notesLang = lang }
         case "item":
             if var x = now {

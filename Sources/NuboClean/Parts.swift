@@ -4,8 +4,10 @@ import CleanCore
 
 func bytes(_ n: Int64) -> String { n.formatted(.byteCount(style: .file, spellsOutZero: false)) }
 
-/// Polska odmiana: 1 element, 2 elementy, 5 elementów.
+/// Polska odmiana: 1 element, 2 elementy, 5 elementów. Po angielsku są dwie formy, zapisane w tłumaczeniach jako „item|items”.
 func plural(_ n: Int, _ one: String, _ few: String, _ many: String) -> String {
+    let key = [one, few, many].joined(separator: "|"), forms = Bundle.main.localizedString(forKey: key, value: key, table: nil).split(separator: "|")
+    if forms.count == 2 { return "\(n) \(forms[n == 1 ? 0 : 1])" }
     let t = n % 100, u = n % 10
     return "\(n) " + (n == 1 ? one : (2...4).contains(u) && !(12...14).contains(t) ? few : many)
 }
@@ -39,16 +41,16 @@ struct ItemRow: View {
                 Toggle(isOn: Binding(get: { model.selected.contains(item.path) }, set: { _ in model.toggle(item) })) { Text(item.title) }
                     .toggleStyle(.checkbox).labelsHidden()
             } else {
-                Image(systemName: "lock").font(.note).foregroundStyle(.secondary).frame(width: 16).opacity(showsLock ? 1 : 0).accessibilityLabel("Chronione")
+                Image(systemName: "lock").font(.note).foregroundStyle(.secondary).frame(width: 16).opacity(showsLock ? 1 : 0).accessibilityLabel(L("Chronione"))
             }
             Image(nsImage: icon(item.owner ?? item.path)).resizable().frame(width: 28, height: 28)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
                     Text(title).font(.row).lineLimit(1).truncationMode(.middle)
-                    if item.warning != nil { Tag(text: "Zapisy gry", color: .red) }
-                    else if item.owner != nil { Tag(text: "Zainstalowany program", color: .blue) }
-                    else if item.confidence == .unsure { Tag(text: "Do sprawdzenia", color: .orange) }
-                    if item.admin, item.isSelectable { Tag(text: "Hasło administratora", color: .secondary) }
+                    if item.warning != nil { Tag(text: L("Zapisy gry"), color: .red) }
+                    else if item.owner != nil { Tag(text: L("Zainstalowany program"), color: .blue) }
+                    else if item.confidence == .unsure { Tag(text: L("Do sprawdzenia"), color: .orange) }
+                    if item.admin, item.isSelectable { Tag(text: L("Hasło administratora"), color: .secondary) }
                 }
                 Text(caption).font(.note).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
@@ -57,11 +59,11 @@ struct ItemRow: View {
                 Text(item.size.unreadable && item.size.total == 0 ? "–" : bytes(item.size.total)).font(.row).monospacedDigit()
                 if item.size.isShared {
                     Text("osobno zwolni \(bytes(item.size.frees))").font(.note).foregroundStyle(.secondary)
-                        .help("Resztę miejsca dzieli z kopią w innym folderze. Wróci, gdy usuniesz obie")
+                        .help(L("Resztę miejsca dzieli z kopią w innym folderze. Wróci, gdy usuniesz obie"))
                 }
             }
             Button { reveal() } label: { Image(systemName: "magnifyingglass").foregroundStyle(.tertiary) }
-                .buttonStyle(.plain).padding(4).hoverable(radius: 6).padding(-4).help("Pokaż w Finderze").accessibilityLabel("Pokaż \(item.title) w Finderze")
+                .buttonStyle(.plain).padding(4).hoverable(radius: 6).padding(-4).help(L("Pokaż w Finderze")).accessibilityLabel(L("Pokaż \(item.title) w Finderze"))
         }
         .padding(.vertical, 6)
         .opacity(item.isSelectable ? 1 : 0.7)
@@ -69,8 +71,8 @@ struct ItemRow: View {
         .onTapGesture { model.toggle(item) }
         .help(item.path)
         .contextMenu {
-            Button("Pokaż w Finderze") { reveal() }
-            Button("Kopiuj ścieżkę") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(item.path, forType: .string) }
+            Button(L("Pokaż w Finderze")) { reveal() }
+            Button(L("Kopiuj ścieżkę")) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(item.path, forType: .string) }
         }
     }
 
@@ -83,7 +85,7 @@ struct ItemRow: View {
         var base = item.reason.isEmpty ? model.short(item.path) : item.reason
         if item.kind == .appFile { base = FS.name(FS.parent(item.path)) + " · " + base }
         guard model.section == .explore, item.isSelectable, item.kind != .cache, let d = item.size.newest else { return base }
-        return base + " · ostatnia zmiana " + d.formatted(.relative(presentation: .named))
+        return base + " · " + L("ostatnia zmiana \(d.formatted(.relative(presentation: .named)))")
     }
 }
 
@@ -100,15 +102,15 @@ struct Tag: View {
 struct SelectionBar: View {
     @ObservedObject var model: AppModel
     let screen: Screen
-    var action = "Usuń…"
+    var action = L("Usuń…")
 
     var body: some View {
         let items = model.chosen(screen), total = items.reduce(0) { $0 + $1.size.total }, frees = Size.frees(of: items.map(\.size))
-        ActionBar(title: items.isEmpty ? "Nic nie zaznaczono" : "Zaznaczono: \(elements(items.count))",
-                  note: items.isEmpty ? "" : bytes(total) + (total - frees > max(1_000_000, total / 10) ? ", zwolni się \(bytes(frees))" : "")) {
+        ActionBar(title: items.isEmpty ? L("Nic nie zaznaczono") : L("Zaznaczono: \(elements(items.count))"),
+                  note: items.isEmpty ? "" : total - frees > max(1_000_000, total / 10) ? L("\(bytes(total)), zwolni się \(bytes(frees))") : bytes(total)) {
             if screen == .apps, model.appIsRunning {
-                Text("Program działa").font(.callout).foregroundStyle(.secondary)
-                Button("Zakończ program") { model.quitApp() }
+                Text(L("Program działa")).font(.callout).foregroundStyle(.secondary)
+                Button(L("Zakończ program")) { model.quitApp() }
             }
             Button(action) { model.review(screen) }.prominent().disabled(items.isEmpty || (screen == .apps && model.appIsRunning))
         }

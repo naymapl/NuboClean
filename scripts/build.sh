@@ -10,10 +10,10 @@ security find-certificate -c "$IDENTITY" >/dev/null 2>&1 || IDENTITY="-"
 swift build -c release --arch arm64 --product NuboClean
 APP=build/NuboClean.app
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/pl.lproj"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp Resources/Info.plist "$APP/Contents/"
-cp Resources/AppIcon.icns "$APP/Contents/Resources/"
-echo '"CFBundleDisplayName" = "NuboClean";' > "$APP/Contents/Resources/pl.lproj/InfoPlist.strings"
+cp Resources/AppIcon.icns Resources/AppIconLight.icns "$APP/Contents/Resources/"
+cp -R Resources/*.lproj "$APP/Contents/Resources/"
 cp "$(swift build -c release --arch arm64 --show-bin-path)/NuboClean" "$APP/Contents/MacOS/"
 strip -x "$APP/Contents/MacOS/NuboClean"
 # Swift Package Manager wpisuje jako SDK najstarszy obsługiwany system, a po tym macOS

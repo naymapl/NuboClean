@@ -41,10 +41,10 @@ public struct Homebrew: Sendable {
     public func check(refresh: Bool = true) async throws -> Saved {
         let fresh = refresh ? try await run(["update", "--quiet"], limit: 180) : (0, Data(), "")
         let outdated = try await run(["outdated", "--json=v2"], limit: 90), info = try await run(["info", "--json=v2", "--installed"], limit: 90)
-        guard outdated.code == 0, info.code == 0, let s = Self.read(outdated.out, info.out) else { throw Installer.Failure("Homebrew nie odpowiedział. \(Self.reason(outdated.code != 0 ? outdated.err : info.err))") }
+        guard outdated.code == 0, info.code == 0, let s = Self.read(outdated.out, info.out) else { throw Installer.Failure(L("Homebrew nie odpowiedział. \(Self.reason(outdated.code != 0 ? outdated.err : info.err))")) }
         // Stary katalog mógłby udawać, że wszystko jest aktualne.
         guard refresh else { return s }
-        guard fresh.0 == 0 else { throw Installer.Failure("Homebrew nie mógł pobrać listy nowych wersji. \(Self.reason(fresh.2))") }
+        guard fresh.0 == 0 else { throw Installer.Failure(L("Homebrew nie mógł pobrać listy nowych wersji. \(Self.reason(fresh.2))")) }
         try? FileManager.default.createDirectory(atPath: env.data, withIntermediateDirectories: true)
         try? JSONEncoder().encode(s).write(to: URL(fileURLWithPath: file), options: .atomic)
         return s
@@ -107,20 +107,20 @@ public struct Homebrew: Sendable {
 
     /// `quit` zamyka program z oknem. Wywoływane po pobraniu, tuż przed podmianą.
     public func upgrade(_ p: BrewPackage, quit: @Sendable () async -> Bool = { true }, progress: @escaping @Sendable (Step) -> Void) async throws {
-        guard Self.isName(p.name), !p.isPinned else { throw Installer.Failure("Tego pakietu nie da się zaktualizować.") }
+        guard Self.isName(p.name), !p.isPinned else { throw Installer.Failure(L("Tego pakietu nie da się zaktualizować.")) }
         if isCurrent(p) { return }   // zaktualizował się razem z innym
-        guard !isGone(p) else { throw Installer.Failure("Tego programu nie ma już na dysku.") }
+        guard !isGone(p) else { throw Installer.Failure(L("Tego programu nie ma już na dysku.")) }
         progress(.downloading)
         let kind = p.isCask ? "--cask" : "--formula"
         if p.isCask {
             let r = try await run(["fetch", kind, p.name], limit: 3600, log: true)
             guard r.code == 0 else { throw Installer.Failure(Self.explain(r.err)) }
-            guard await quit() else { throw Installer.Failure("Program nie dał się zamknąć. Zamknij go i spróbuj ponownie.") }
+            guard await quit() else { throw Installer.Failure(L("Program nie dał się zamknąć. Zamknij go i spróbuj ponownie.")) }
             progress(.installing)
         }
         let r = try await run(["upgrade", kind, p.name], limit: 7200, log: true) { if Self.isInstalling($0) { progress(.installing) } }
         guard r.code == 0 else { throw Installer.Failure(Self.explain(r.err)) }
-        guard isCurrent(p) else { throw Installer.Failure("Homebrew skończył, ale nie ma wersji \(p.latest). Odśwież listę.") }
+        guard isCurrent(p) else { throw Installer.Failure(L("Homebrew skończył, ale nie ma wersji \(p.latest). Odśwież listę.")) }
     }
 
     /// Od tej chwili nie przerywamy.
@@ -134,12 +134,12 @@ public struct Homebrew: Sendable {
     }
     static func explain(_ err: String) -> String {
         let t = err.lowercased()
-        if t.contains("sudo") { return "Ten pakiet wymaga hasła administratora. Zaktualizuj go w Terminalu." }
-        if t.contains("already locked") || t.contains("another active homebrew") || t.contains("already running") { return "Homebrew jest teraz zajęty w innym oknie. Spróbuj, gdy skończy." }
-        if t.contains("could not resolve host") || t.contains("failed to connect") { return "Brak połączenia z internetem." }
-        if t.contains("mismatch") && (t.contains("sha") || t.contains("checksum")) { return "Pobrany plik ma inną sumę kontrolną niż w katalogu Homebrew. Nic nie zostało zmienione." }
+        if t.contains("sudo") { return L("Ten pakiet wymaga hasła administratora. Zaktualizuj go w Terminalu.") }
+        if t.contains("already locked") || t.contains("another active homebrew") || t.contains("already running") { return L("Homebrew jest teraz zajęty w innym oknie. Spróbuj, gdy skończy.") }
+        if t.contains("could not resolve host") || t.contains("failed to connect") { return L("Brak połączenia z internetem.") }
+        if t.contains("mismatch") && (t.contains("sha") || t.contains("checksum")) { return L("Pobrany plik ma inną sumę kontrolną niż w katalogu Homebrew. Nic nie zostało zmienione.") }
         let r = reason(err)
-        return "Homebrew zgłosił błąd" + (r.isEmpty ? "." : ": " + r)
+        return r.isEmpty ? L("Homebrew zgłosił błąd.") : L("Homebrew zgłosił błąd: \(r)")
     }
 
     // MARK: Uruchamianie
@@ -151,7 +151,7 @@ public struct Homebrew: Sendable {
         try fm.createDirectory(atPath: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         defer { try? fm.removeItem(atPath: folder) }
         let out = folder + "/out", err = folder + "/err"
-        guard fm.createFile(atPath: out, contents: nil), fm.createFile(atPath: err, contents: nil), let o = FileHandle(forWritingAtPath: out), let e = FileHandle(forWritingAtPath: err), let reader = FileHandle(forReadingAtPath: out) else { throw Installer.Failure("Brak miejsca na dysku.") }
+        guard fm.createFile(atPath: out, contents: nil), fm.createFile(atPath: err, contents: nil), let o = FileHandle(forWritingAtPath: out), let e = FileHandle(forWritingAtPath: err), let reader = FileHandle(forReadingAtPath: out) else { throw Installer.Failure(L("Brak miejsca na dysku.")) }
         defer { try? o.close(); try? e.close(); try? reader.close() }
         let p = Process()
         p.executableURL = URL(fileURLWithPath: tool)
@@ -161,7 +161,7 @@ public struct Homebrew: Sendable {
         // Bez pytań, na które nie miałby kto odpowiedzieć, bez hasła i bez usuwania pakietów, o które nikt nie prosił.
         p.environment = ["HOME": env.home, "USER": NSUserName(), "LOGNAME": NSUserName(), "TMPDIR": NSTemporaryDirectory(), "LANG": "en_US.UTF-8", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
                          "HOMEBREW_NO_ASK": "1", "HOMEBREW_NO_SUDO": "1", "HOMEBREW_NO_AUTO_UPDATE": "1", "HOMEBREW_NO_AUTOREMOVE": "1", "HOMEBREW_NO_COLOR": "1", "HOMEBREW_NO_EMOJI": "1", "HOMEBREW_NO_ENV_HINTS": "1"]
-        do { try p.run() } catch { throw Installer.Failure("Nie udało się uruchomić Homebrew.") }
+        do { try p.run() } catch { throw Installer.Failure(L("Nie udało się uruchomić Homebrew.")) }
         let start = Date()
         var rest = "", stopped = false, late = false
         func read() {
@@ -181,7 +181,7 @@ public struct Homebrew: Sendable {
             try? fm.createDirectory(atPath: env.data, withIntermediateDirectories: true)
             try? ("$ brew " + arguments.joined(separator: " ") + "\n" + String(decoding: data, as: UTF8.self) + errors).write(toFile: log, atomically: true, encoding: .utf8)
         }
-        if stopped, p.terminationStatus != 0 { if late { throw Installer.Failure("Homebrew nie odpowiada od dłuższego czasu, więc go zatrzymałem.") } else { throw CancellationError() } }
+        if stopped, p.terminationStatus != 0 { if late { throw Installer.Failure(L("Homebrew nie odpowiada od dłuższego czasu, więc go zatrzymałem.")) } else { throw CancellationError() } }
         return (p.terminationStatus, data, errors)
     }
 }

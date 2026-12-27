@@ -41,12 +41,12 @@ extension DiskScanner {
             return all.filter(\.isSelectable)
         }
         let groups = [
-            Batch(id: "data", title: "Dane programów", note: "Bez nich program zacznie od nowa.", items: open(data)),
-            Batch(id: "hidden", title: "Ukryte foldery", note: "Foldery z kropką w katalogu domowym. Finder ich nie pokazuje.", items: open(hidden)),
-            Batch(id: "volatile", title: "Tymczasowe i podręczne", note: "Programy odtworzą te pliki same.", items: open(volatile)),
-            Batch(id: "elsewhere", title: "Narzędzia", note: "Zainstalowane poza folderem Aplikacje.", items: open(elsewhere)),
+            Batch(id: "data", title: L("Dane programów"), note: L("Bez nich program zacznie od nowa."), items: open(data)),
+            Batch(id: "hidden", title: L("Ukryte foldery"), note: L("Foldery z kropką w katalogu domowym. Finder ich nie pokazuje."), items: open(hidden)),
+            Batch(id: "volatile", title: L("Tymczasowe i podręczne"), note: L("Programy odtworzą te pliki same."), items: open(volatile)),
+            Batch(id: "elsewhere", title: L("Narzędzia"), note: L("Zainstalowane poza folderem Aplikacje."), items: open(elsewhere)),
         ]
-        let last = Batch(id: "protected", title: "Chronione", note: "Tylko do obejrzenia. Przy każdym folderze jest powód.", items: closedItems.sorted { $0.size.total > $1.size.total })
+        let last = Batch(id: "protected", title: L("Chronione"), note: L("Tylko do obejrzenia. Przy każdym folderze jest powód."), items: closedItems.sorted { $0.size.total > $1.size.total })
         return (groups + [last]).filter { !$0.items.isEmpty }
     }
 
@@ -58,21 +58,21 @@ extension DiskScanner {
         let name = FS.name(path), owner = Names.owner(name), plain = Names.plain(owner.id), volatile = kind == .temp || kind == .cache
         let note = volatile && !["clang", "homebrew"].contains(name.lowercased()) ? nil : Known.note(name)
         guard var item = factory.make(path, kind, .unsure) else { return nil }
-        let blocked = item.confidence != .locked ? nil : guardian.holdsSaves(path) ? "Są tu zapisy gry. Usuniesz ją w zakładce Odinstaluj" : item.reason
+        let blocked = item.confidence != .locked ? nil : guardian.holdsSaves(path) ? L("Są tu zapisy gry. Usuniesz ją w zakładce Odinstaluj") : item.reason
 
         if let app = inventory.app(named: name) {
             let title = (FS.name(app) as NSString).deletingPathExtension
             let isOpen = running.uses(name) || running.uses(title)
-            item.reason = ["Należy do: \(title)", note, blocked, isOpen && blocked == nil ? "Program działa" : nil].compactMap { $0 }.joined(separator: ". ")
+            item.reason = [L("Należy do: \(title)"), note, blocked, isOpen && blocked == nil ? L("Program działa") : nil].compactMap { $0 }.joined(separator: ". ")
             // Wolno, ale świadomie: przy usuwaniu mówimy, który program zacznie od nowa, a działający trzeba najpierw zamknąć.
             if blocked == nil, kind == .leftover || kind == .hidden { item.owner = app }
         } else {
             let alike = inventory.names.first { $0.key.count >= 5 && plain.count >= 5 && ($0.key.hasPrefix(plain) || plain.hasPrefix($0.key)) }?.value
             let inner = inventory.apps.first { $0.isHidden && FS.isInside($0.path, path) }
-            item.reason = blocked.map { why in note.map { "\($0). \(why)" } ?? why } ?? note ?? inner.map { "W środku jest ukryty program: \($0.name)" }
-                ?? inventory.best(alike).map { "Podobna nazwa do \(FS.name($0))" } ?? "Nie wiadomo, do czego należy"
+            item.reason = blocked.map { why in note.map { "\($0). \(why)" } ?? why } ?? note ?? inner.map { L("W środku jest ukryty program: \($0.name)") }
+                ?? inventory.best(alike).map { L("Podobna nazwa do \(FS.name($0))") } ?? L("Nie wiadomo, do czego należy")
             // Nie wiadomo, który to program, więc nie ma jak go zamknąć.
-            if blocked == nil, running.uses(name) { item.confidence = .locked; item.reason += ". Program działa" }
+            if blocked == nil, running.uses(name) { item.confidence = .locked; item.reason += ". " + L("Program działa") }
         }
         if blocked != nil { item.confidence = .locked }
         return item

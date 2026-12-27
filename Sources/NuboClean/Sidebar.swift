@@ -21,17 +21,17 @@ struct Sidebar: View {
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    row("Przegląd", .overview)
-                    header("Sprzątanie")
-                    row("Zbędne pliki", .junk)
-                    row("Pamięć podręczna", .caches)
-                    row("Duże foldery i pliki", .explore)
-                    header("Programy")
-                    row("Odinstaluj", .apps)
-                    row("Aktualizacje", .updates, count: model.newVersions)
-                    row("Resztki", .leftovers)
-                    header("Dziennik")
-                    row("Historia", .history)
+                    row(L("Przegląd"), .overview)
+                    header(L("Sprzątanie"))
+                    row(L("Zbędne pliki"), .junk)
+                    row(L("Pamięć podręczna"), .caches)
+                    row(L("Duże foldery i pliki"), .explore)
+                    header(L("Programy"))
+                    row(L("Odinstaluj"), .apps)
+                    row(L("Aktualizacje"), .updates, count: model.newVersions)
+                    row(L("Resztki"), .leftovers)
+                    header(L("Dziennik"))
+                    row(L("Historia"), .history)
                 }
                 .padding(.horizontal, 10).padding(.bottom, 6)
             }
@@ -78,7 +78,7 @@ struct Sidebar: View {
         .onHover { inside in if inside { pointer.row = tag } else if pointer.row == tag { pointer.row = nil } }
         .animation(.easeOut(duration: 0.12), value: isHovered)
         .help(isCompact ? title : "")
-        .accessibilityElement(children: .ignore).accessibilityLabel(count > 0 ? "\(title), nowe: \(count)" : title)
+        .accessibilityElement(children: .ignore).accessibilityLabel(count > 0 ? L("\(title), nowe: \(count)") : title)
         .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton).accessibilityAction { model.sidebar = tag }
     }
 
@@ -101,14 +101,14 @@ struct Sidebar: View {
                         }
                     }
                     .frame(height: 6)
-                    Text("z \(bytes(model.mac.total)) na dysku").font(.note).foregroundStyle(.secondary)
+                    Text(L("z \(bytes(model.mac.total)) na dysku")).font(.note).foregroundStyle(.secondary)
                 }
                 .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                 .background(.primary.opacity(0.05), in: .rect(cornerRadius: 12, style: .continuous))
                 .contentShape(.rect)
             }
             .buttonStyle(.plain).hoverable(radius: 12).padding(.horizontal, 10).padding(.bottom, 10)
-            .accessibilityElement(children: .combine).help("Pokaż przegląd")
+            .accessibilityElement(children: .combine).help(L("Pokaż przegląd"))
         }
     }
 }

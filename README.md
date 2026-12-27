@@ -14,7 +14,8 @@
   <img src="https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white" alt="macOS 14+">
   <img src="https://img.shields.io/badge/Apple%20Silicon-M1%2B-555555" alt="Apple Silicon">
   <img src="https://img.shields.io/badge/Swift-SwiftUI-F05138?logo=swift&logoColor=white" alt="Swift i SwiftUI">
-  <img src="https://img.shields.io/badge/j%C4%99zyk-PL-38bdf8" alt="Polski">
+  <img src="https://img.shields.io/badge/j%C4%99zyk-PL%20%7C%20EN-38bdf8" alt="Polski i angielski">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licencja-MIT-22c55e" alt="Licencja MIT"></a>
 </p>
 
 <p align="center">
@@ -39,7 +40,7 @@
 - **Aktualizacje:** znajduje nowe wersje programów u ich twórców, w katalogu Homebrew i na GitHubie, a potem je instaluje. Aktualizuje też pakiety Homebrew. Programy z App Store aktualizuje App Store.
 - **Historia:** co i kiedy usunięto. Rzeczy z Kosza można przywrócić.
 
-Program jest natywny, napisany w Swifcie i SwiftUI, bez zewnętrznych bibliotek. Zajmuje około 3 MB.
+Program jest natywny, napisany w Swifcie i SwiftUI, bez zewnętrznych bibliotek. Zajmuje około 4 MB.
 
 ![Pamięć podręczna: lista z rozmiarami i zaznaczonymi pozycjami](docs/screenshot-cache.png)
 
@@ -54,7 +55,9 @@ Program jest natywny, napisany w Swifcie i SwiftUI, bez zewnętrznych bibliotek.
 
 **Wymagania:** macOS 14 lub nowszy, Mac z procesorem Apple. Aplikacja była sprawdzana tylko na macOS 27.3.
 
-NuboClean nie aktualizuje jeszcze sam siebie. Nową wersję pobierz stąd i podmień w Aplikacjach.
+**Aktualizacje:** NuboClean raz na dobę sprawdza, czy jest nowe wydanie, i po Twojej zgodzie sam się podmienia. Możesz też wybrać w menu **NuboClean → Sprawdź aktualizacje…**. Wersję starszą niż 0.15.0 trzeba podmienić ręcznie.
+
+**Ustawienia (⌘,):** język polski lub angielski, ciemna albo jasna ikona i codzienne sprawdzanie aktualizacji.
 
 ## Bezpieczeństwo
 
@@ -71,7 +74,7 @@ NuboClean usuwa pliki, więc przed potwierdzeniem przejrzyj listę i miej kopię
 
 ## Prywatność
 
-NuboClean niczego nie zbiera. Z internetem łączą się tylko Aktualizacje: po wejściu na ten ekran, najwyżej raz na dobę, albo po kliknięciu odświeżania. Twórca programu widzi wtedy pytanie o swój program, Apple o programy z App Store, a GitHub o wydania konkretnych projektów. Katalog Homebrew jest pobierany w całości.
+NuboClean niczego nie zbiera. Raz na dobę pyta GitHuba o swoje nowe wydanie, co można wyłączyć w Ustawieniach. Poza tym z internetem łączą się tylko Aktualizacje: po wejściu na ten ekran, najwyżej raz na dobę, albo po kliknięciu odświeżania. Twórca programu widzi wtedy pytanie o swój program, Apple o programy z App Store, a GitHub o wydania konkretnych projektów. Katalog Homebrew jest pobierany w całości.
 
 ## Budowanie ze źródeł
 
@@ -98,8 +101,9 @@ Inne polecenia:
 
 ```bash
 swift run clean-tool scan leftovers   # skan w Terminalu, tylko odczyt
-scripts/make-icon.sh                  # ikona z rysunku w scripts/Icon.swift
-scripts/release.sh 0.15.0 opis.md     # nowe wydanie na GitHubie
+scripts/make-icon.sh                  # ikony z rysunku w scripts/Icon.swift
+scripts/check-strings.sh              # czy wszystko jest przetłumaczone
+scripts/release.sh 0.16.0 opis.md     # nowe wydanie na GitHubie
 ```
 
 ```
@@ -111,16 +115,23 @@ Sources/
 
 Przed napisaniem przejrzano PureMac i kudu (oba na licencji MIT). NuboClean nie zawiera ich kodu.
 
+## Licencja
+
+[MIT](LICENSE)
+
 ## English
 
-**NuboClean** is a small native macOS app that cleans up junk files and uninstalls apps together with their files. The interface is in Polish only for now.
+**NuboClean** is a small native macOS app that cleans up junk files and uninstalls apps together with their files. The interface is in English and Polish.
+
+![Overview: disk space, things to clean up and facts about the Mac](docs/screenshot-en.png)
 
 - Finds junk files, caches, large folders and files, and leftovers of apps you no longer have.
 - Uninstalls an app with its files, and updates apps and Homebrew packages.
 - Scanning is read-only. You see a list with sizes first, and nothing is removed until you confirm.
 - Items go to the Trash or are deleted for good; you choose each time.
 - System files, documents, photos, passwords and messenger data are blocked. Uncertain matches are left unticked.
-- No data collection. Only the Updates screen uses the network.
+- No data collection. The app asks GitHub once a day about its own new version (you can turn this off in Settings); otherwise only the Updates screen uses the network.
+- Updates itself from GitHub after you agree: **NuboClean → Check for Updates…**
 
 **Install:** download `NuboClean.zip` from the [latest release](https://github.com/naymapl/NuboClean/releases/latest), move the app to Applications and open it. It is not notarized, so macOS blocks it at first: go to **System Settings → Privacy & Security** and click **Open Anyway**. For complete results, turn on NuboClean under **Full Disk Access** and restart it.
 
