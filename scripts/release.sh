@@ -24,7 +24,8 @@ swift run clean-tool test
 scripts/build.sh
 APP=build/NuboClean.app ZIP=build/NuboClean.zip
 # Z podpisem tymczasowym każda aktualizacja kasowałaby zgodę na dostęp do dysku.
-codesign -dvv $APP 2>&1 | grep -q '^Authority=NuboClean Local Signing$' || { echo "Brak certyfikatu autora w pęku kluczy."; exit 1; }
+SIGNED=$(codesign -dvv $APP 2>&1)   # osobno, bo „grep -q” przerywa codesign i pipefail bierze to za błąd
+[[ "$SIGNED" == *"Authority=NuboClean Local Signing"* ]] || { echo "Brak certyfikatu autora w pęku kluczy."; exit 1; }
 rm -f $ZIP
 ditto -c -k --norsrc --keepParent $APP $ZIP
 SHA=$(shasum -a 256 $ZIP | cut -d' ' -f1)
